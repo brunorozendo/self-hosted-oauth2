@@ -42,7 +42,7 @@ Para conferir: `ping local.auth.brunorozendo.dev` tem que responder de `127.0.0.
 ./certs/generate.sh
 ```
 
-O script segue os passos de [brunorozendo/self-signed-certificate](https://github.com/brunorozendo/self-signed-certificate): primeiro cria a sua própria autoridade certificadora (`certs/ca/ca.crt`), depois um certificado para o frontend, um para o backend e um para o Keycloak, todos assinados por essa CA. As chaves são ECDSA P-256 (não Ed25519, que os navegadores ainda recusam em certificados de servidor). Rodar de novo mantém a sua CA e renova só os três certificados.
+O script segue os passos de [brunorozendo/self-signed-certificate](https://github.com/brunorozendo/self-signed-certificate): primeiro cria a sua própria autoridade certificadora (`certs/ca/ca.crt`), depois um certificado para o frontend, um para o backend e um para o Keycloak, todos assinados por essa CA. As chaves são ECDSA P-384: em dezembro de 2026 a Mozilla começou a abandonar a P-256 como medida provisória da transição pós-quântica ([anúncio](https://blog.mozilla.org/en/mozilla/post-quantum-transition/)). Não Ed25519, que os navegadores recusam em certificados de servidor. Rodar de novo mantém a sua CA e renova só os três certificados.
 
 **3. Confie na CA local**, uma vez por máquina: veja a [seção 2](#2-confie-na-ca-local). Só a CA precisa ser instalada, porque os três certificados ganham confiança através dela.
 

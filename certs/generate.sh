@@ -6,13 +6,14 @@
 # Run from the repo root:  ./certs/generate.sh
 # Nothing generated here is committed (see .gitignore): every developer has their own CA.
 #
-# Keys are ECDSA P-256: small, fast, and accepted everywhere (browsers, Java,
-# nginx, Keycloak). Not Ed25519: browsers still refuse Ed25519 server
+# Keys are ECDSA P-384: accepted everywhere (browsers, Java, nginx, Keycloak)
+# and the interim curve Mozilla recommends over P-256 (Dec 2026, post-quantum
+# transition). Not Ed25519: browsers refuse Ed25519 server
 # certificates (Chromium: ERR_SSL_VERSION_OR_CIPHER_MISMATCH).
 set -euo pipefail
 cd "$(dirname "$0")"
 
-new_key() { openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$1"; }
+new_key() { openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$1"; }
 
 if [ -f ca/ca.crt ]; then
   echo "== Step 1: CA already exists, keeping it (it is the one your machine trusts)"

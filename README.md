@@ -42,7 +42,7 @@ Check it: `ping local.auth.brunorozendo.dev` must answer from `127.0.0.1`.
 ./certs/generate.sh
 ```
 
-It follows the steps from [brunorozendo/self-signed-certificate](https://github.com/brunorozendo/self-signed-certificate): first your own certificate authority (`certs/ca/ca.crt`), then one certificate each for the frontend, the backend and Keycloak, all signed by that CA. Keys are ECDSA P-256 (not Ed25519, which browsers still refuse for server certificates). Running it again keeps your CA and renews the three certificates.
+It follows the steps from [brunorozendo/self-signed-certificate](https://github.com/brunorozendo/self-signed-certificate): first your own certificate authority (`certs/ca/ca.crt`), then one certificate each for the frontend, the backend and Keycloak, all signed by that CA. Keys are ECDSA P-384: in December 2026 Mozilla started moving away from P-256 as an interim post-quantum measure ([announcement](https://blog.mozilla.org/en/mozilla/post-quantum-transition/)). Not Ed25519, which browsers refuse for server certificates. Running it again keeps your CA and renews the three certificates.
 
 **3. Trust the local CA**, once per machine: see [section 2](#2-trust-the-local-ca). Only the CA needs installing, because the three certificates are trusted through it.
 
