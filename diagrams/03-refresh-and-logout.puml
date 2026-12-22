@@ -1,0 +1,34 @@
+@startuml
+!theme plain
+skinparam shadowing false
+skinparam maxMessageSize 190
+title Keeping the session alive: refresh and logout
+autonumber
+
+actor "Browser\n(dashboard.js)" as B
+participant "Backend\nlocal.backend…:9103" as BE
+
+== After login, the browser holds two HttpOnly cookies ==
+note over B
+AUTH_TOKEN: access token, 1 hour, Path=/
+REFRESH_TOKEN: refresh token, 30 days, Path=/api/auth/session
+JavaScript can read neither.
+end note
+
+== Countdown reaches 0, or "Refresh Now" ==
+B -> BE : POST /api/auth/session/refresh\n(browser attaches REFRESH_TOKEN, its path matches)
+BE -> BE : verify signature, expiry, typ = refresh
+alt valid
+  BE --> B : 200 { expiresAt }\nSet-Cookie: new AUTH_TOKEN + new REFRESH_TOKEN (rotation)
+else missing, expired or not a refresh token
+  BE --> B : 401, the dashboard goes back to the login page
+end
+
+== Logout ==
+B -> BE : POST /api/auth/logout
+BE --> B : 200, Set-Cookie: both cookies expired
+note over B, BE
+The Keycloak session is still alive: the next
+"Sign in" comes straight back, no password asked.
+end note
+@enduml

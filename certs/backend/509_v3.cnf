@@ -1,0 +1,11 @@
+authorityKeyIdentifier = keyid,issuer
+basicConstraints       = CA:false
+keyUsage               = critical, digitalSignature, keyEncipherment
+# Browsers check the name only in subjectAltName (the CN is ignored).
+# serverAuth + at most 825 days are required by macOS/Safari.
+extendedKeyUsage       = serverAuth
+subjectAltName         = @alt_names
+
+[ alt_names ]
+DNS.1 = local.backend.brunorozendo.dev
+DNS.2 = localhost

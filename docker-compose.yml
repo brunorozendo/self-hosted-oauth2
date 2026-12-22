@@ -1,0 +1,83 @@
+# The whole example, self-contained: Keycloak (the identity provider), the
+# Spring Boot backend and the nginx frontend, all over HTTPS on local names.
+#
+# Before the first run (README.md has the details):
+#   1. hosts file: 127.0.0.1 local.frontend.brunorozendo.dev local.backend.brunorozendo.dev local.auth.brunorozendo.dev
+#   2. ./certs/generate.sh, then trust certs/ca/ca.crt on your machine
+#   3. docker compose up --build        (or: podman compose up --build)
+# Then open https://local.frontend.brunorozendo.dev:8631 and sign in as alice / alice.
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    container_name: oauth2-keycloak
+    # start-dev: in-memory-ish dev database, relaxed caching. --import-realm loads
+    # keycloak/realm-oauth2-example.json (client + demo users) on the first start.
+    command: start-dev --import-realm
+    environment:
+      # Admin console: https://local.auth.brunorozendo.dev:8443/admin (admin / admin)
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # The public URL. Keycloak puts it in every token as the issuer ("iss"),
+      # so the browser AND the backend must reach Keycloak by this exact URL.
+      KC_HOSTNAME: https://local.auth.brunorozendo.dev:8443
+      KC_HTTPS_PORT: "8443"
+      KC_HTTPS_CERTIFICATE_FILE: /certs/auth.crt
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /certs/auth.pkcs8
+      # Fills ${KEYCLOAK_CLIENT_SECRET} in keycloak/realm-oauth2-example.json (from .env)
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?missing in .env}
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./certs/auth:/certs:ro,z
+      - ./keycloak:/opt/keycloak/data/import:ro,z
+    healthcheck:
+      # Ready once the HTTPS port accepts connections (the realm import runs before that).
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8443"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+    networks:
+      - oauth2-network
+
+  backend:
+    build: ./backend
+    container_name: oauth2-backend
+    ports:
+      - "9103:9103"
+    volumes:
+      - ./certs/backend:/certs:ro,z   # HTTPS certificate for :9103
+      - ./certs/ca:/ca:ro,z           # the CA, so Java trusts Keycloak's certificate
+    environment:
+      # Read by application.yml (client-secret); the same value Keycloak got
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?missing in .env}
+    extra_hosts:
+      # The backend must call Keycloak by the same URL as the browser, because
+      # that URL is the issuer inside every token. "host-gateway" is your machine
+      # as seen from the container, so local.auth.brunorozendo.dev:8443 reaches
+      # Keycloak through the published port, exactly like the browser does.
+      # (Without this, Podman copies your hosts file into the container and the
+      # name points at 127.0.0.1, the backend container itself.)
+      - "local.auth.brunorozendo.dev:host-gateway"
+    depends_on:
+      keycloak:
+        # The backend reads Keycloak's discovery document at startup.
+        condition: service_healthy
+    networks:
+      - oauth2-network
+
+  frontend:
+    build: ./frontend
+    container_name: oauth2-frontend
+    ports:
+      - "8631:8631"
+    volumes:
+      - ./certs/frontend:/etc/nginx/certs:ro,z   # HTTPS certificate for :8631
+    depends_on:
+      - backend
+    networks:
+      - oauth2-network
+
+networks:
+  oauth2-network:
+    driver: bridge

@@ -1,0 +1,19 @@
+@startuml
+!theme plain
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 70
+title What runs where (docker compose, all on your machine)
+
+actor "Browser" as B
+frame "Your machine: hosts file maps local.*.brunorozendo.dev to 127.0.0.1" {
+  node "frontend (nginx)\nhttps://local.frontend.brunorozendo.dev:8631\nlogin page + dashboard" as F
+  node "backend (Spring Boot)\nhttps://local.backend.brunorozendo.dev:9103\nconfidential OAuth2 client\nissues the app's own JWT cookies" as BE
+  node "keycloak (identity provider)\nhttps://local.auth.brunorozendo.dev:8443\nrealm oauth2-example\nusers alice, bob" as KC
+}
+
+B --> F : pages, JS
+B --> BE : login redirects,\nAPI calls with cookies
+B --> KC : login form
+BE -right-> KC : token exchange,\nkeys, at startup:\ndiscovery
+@enduml

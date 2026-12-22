@@ -1,0 +1,30 @@
+@startuml
+!theme plain
+skinparam shadowing false
+skinparam maxMessageSize 170
+title Login with Authorization Code + PKCE
+autonumber
+
+actor "Browser" as B
+participant "Frontend\nlocal.frontend…:8631" as F
+participant "Backend\nlocal.backend…:9103" as BE
+participant "Keycloak\nlocal.auth…:8443" as KC
+
+B -> F : GET /
+F --> B : login page
+B -> BE : GET /oauth2/authorization/keycloak
+BE -> BE : create state, nonce, code_verifier\n(kept in the session: JSESSIONID)\ncode_challenge = SHA-256(code_verifier)
+BE --> B : 302 to Keycloak /auth\n(client_id, redirect_uri, code_challenge, S256, state, nonce)
+B -> KC : login form: username + password
+KC --> B : 302 to /login/oauth2/code/keycloak\n(code, state)
+B -> BE : GET /login/oauth2/code/keycloak?code&state
+BE -> BE : check state
+BE -> KC : POST /token\ncode + code_verifier + client_secret
+KC -> KC : SHA-256(code_verifier) == code_challenge?
+KC --> BE : id_token, access_token
+BE -> BE : verify id_token (signature, iss, aud, nonce)
+BE --> B : 302 to /dashboard.html\nSet-Cookie: AUTH_TOKEN + REFRESH_TOKEN (the app's own JWTs)
+B -> F : GET /dashboard.html
+B -> BE : GET /api/auth/user (AUTH_TOKEN cookie)
+BE --> B : name, email, token expiry
+@enduml

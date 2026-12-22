@@ -1,0 +1,51 @@
+server:
+  port: 9103
+  # HTTPS with the certificate made by certs/generate.sh (mounted at /certs by
+  # docker-compose.yml). The browser trusts it because you trusted the local CA.
+  ssl:
+    enabled: true
+    certificate: file:/certs/backend.crt
+    certificate-private-key: file:/certs/backend.pkcs8
+
+spring:
+  application:
+    name: oauth2-backend
+
+  security:
+    oauth2:
+      client:
+        registration:
+          # "keycloak" is the registration id: it names the endpoints
+          # /oauth2/authorization/keycloak and /login/oauth2/code/keycloak.
+          keycloak:
+            client-id: oauth2-example
+            # From .env, through docker-compose.yml. Keycloak gets the same value.
+            client-secret: ${KEYCLOAK_CLIENT_SECRET}
+            authorization-grant-type: authorization_code
+            scope: openid,email,profile
+            # Where Keycloak sends the browser back after login. Must be listed
+            # in the client's "redirectUris" in Keycloak, exactly.
+            redirect-uri: https://local.backend.brunorozendo.dev:9103/login/oauth2/code/keycloak
+        provider:
+          keycloak:
+            # Spring reads <issuer-uri>/.well-known/openid-configuration at
+            # startup and finds every endpoint there (authorize, token, userinfo,
+            # JWKS for checking the ID token signature).
+            issuer-uri: https://local.auth.brunorozendo.dev:8443/realms/oauth2-example
+
+app:
+  frontend:
+    # Allowed CORS origin, and where the browser goes after login.
+    origin: https://local.frontend.brunorozendo.dev:8631
+  jwt:
+    # Signs the app's own access/refresh tokens (HS256, 32+ bytes).
+    # Local demo only: in production this comes from a secret store.
+    secret: local-dev-jwt-secret-must-be-at-least-32-bytes-long
+    expiration-seconds: 3600            # access token: 1 hour
+    refresh-expiration-seconds: 2592000 # refresh token: 30 days
+
+logging:
+  level:
+    com.brunorozendo.oauth2: DEBUG
+    # Set to DEBUG to watch Spring Security handle every step of the login.
+    org.springframework.security: INFO
