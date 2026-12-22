@@ -1,6 +1,6 @@
 authorityKeyIdentifier = keyid,issuer
 basicConstraints       = CA:false
-keyUsage               = critical, digitalSignature, keyEncipherment
+keyUsage               = critical, digitalSignature
 # Browsers check the name only in subjectAltName (the CN is ignored).
 # serverAuth + at most 825 days are required by macOS/Safari.
 extendedKeyUsage       = serverAuth

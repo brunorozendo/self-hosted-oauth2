@@ -42,7 +42,7 @@ Para conferir: `ping local.auth.brunorozendo.dev` tem que responder de `127.0.0.
 ./certs/generate.sh
 ```
 
-O script segue os passos de [brunorozendo/self-signed-certificate](https://github.com/brunorozendo/self-signed-certificate): primeiro cria a sua própria autoridade certificadora (`certs/ca/ca.crt`), depois um certificado para o frontend, um para o backend e um para o Keycloak, todos assinados por essa CA. Rodar de novo mantém a sua CA e renova só os três certificados.
+O script segue os passos de [brunorozendo/self-signed-certificate](https://github.com/brunorozendo/self-signed-certificate): primeiro cria a sua própria autoridade certificadora (`certs/ca/ca.crt`), depois um certificado para o frontend, um para o backend e um para o Keycloak, todos assinados por essa CA. As chaves são ECDSA P-256 (não Ed25519, que os navegadores ainda recusam em certificados de servidor). Rodar de novo mantém a sua CA e renova só os três certificados.
 
 **3. Confie na CA local**, uma vez por máquina: veja a [seção 2](#2-confie-na-ca-local). Só a CA precisa ser instalada, porque os três certificados ganham confiança através dela.
 
@@ -83,7 +83,7 @@ Alguns navegadores têm a própria lista:
 - **Firefox** (menos no Fedora, onde ele lê a lista do sistema): Configurações → Privacidade e Segurança → Certificados → Ver certificados → Autoridades → Importar `certs/ca/ca.crt`, e marque "Confiar nesta CA para identificar sites".
 - **Chrome / Chromium no Linux**, se ainda avisar: `certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n oauth2-example-local-ca -i certs/ca/ca.crt` (pacote `nss-tools` ou `libnss3-tools`).
 
-> **Guarde `certs/ca/ca.pkcs8` em segredo.** Depois que a sua máquina confia nessa CA, quem tiver a chave dela consegue criar um certificado que o seu navegador aceita para *qualquer* site. Por isso cada desenvolvedor gera a própria CA, e o `.gitignore` mantém todas as chaves e certificados fora do git. Para desfazer, apague o arquivo que você copiou e rode de novo `update-ca-trust` / `update-ca-certificates` (macOS: remova "OAuth2 Example Local CA" no Acesso às Chaves; Windows: `certutil -delstore Root "OAuth2 Example Local CA"`).
+> **Guarde `certs/ca/ca.pkcs8` em segredo.** Depois que a sua máquina confia nessa CA, quem tiver a chave dela consegue criar certificados que o seu navegador aceita. A CA tem *restrição de nomes* (`nameConstraints` em [certs/ca/certificate_signing_request.cnf](certs/ca/certificate_signing_request.cnf)): ela só vale para `*.brunorozendo.dev` e `localhost`, então uma chave roubada não consegue se passar pelo seu banco (o Chromium responde `NET::ERR_CERT_INVALID`). Ela ainda consegue se passar por esses nomes, por isso cada desenvolvedor gera a própria CA, e o `.gitignore` mantém todas as chaves e certificados fora do git. CAs criadas antes dessa mudança não têm a restrição: apague `certs/ca/ca.*`, rode `./certs/generate.sh` e confie no `ca.crt` novo. Para desfazer, apague o arquivo que você copiou e rode de novo `update-ca-trust` / `update-ca-certificates` (macOS: remova "OAuth2 Example Local CA" no Acesso às Chaves; Windows: `certutil -delstore Root "OAuth2 Example Local CA"`).
 
 ## 3. O que roda onde
 
@@ -150,7 +150,7 @@ Limites deste exemplo, bons para discutir:
 - **Dê um client secret errado ao backend:** `KEYCLOAK_CLIENT_SECRET=wrong docker compose up -d --force-recreate backend` e faça login. O Keycloak aceita a senha e emite um code, mas a troca por tokens (passo 10) falha: `/?error=auth_failed`. Rode o mesmo comando sem a variável para voltar ao normal.
 - **Remova uma redirect URI** no console de administração (Clients → oauth2-example → Valid redirect URIs) e faça login: o Keycloak recusa com "Invalid parameter: redirect_uri".
 - **Encurte o access token** para 30 segundos (`app.jwt.expiration-seconds` no `application.yml`, depois rebuild) e veja o dashboard renovar sozinho.
-- **Decodifique um cookie:** copie o `AUTH_TOKEN` em DevTools → Application → Cookies e cole num decodificador de JWT. Qualquer um lê o conteúdo: ele é assinado, não criptografado.
+- **Decodifique um cookie, localmente:** copie o `AUTH_TOKEN` em DevTools → Application → Cookies e rode `jq -R 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson' <<< "$TOKEN"`. Qualquer um lê o conteúdo: ele é assinado, não criptografado. Não cole token vivo em site nenhum, e tire os cookies de um arquivo HAR antes de compartilhar: em 2023, tokens de sessão dentro de HARs enviados ao suporte da Okta foram usados para sequestrar sessões de clientes ([relatório da Okta](https://sec.okta.com/articles/2023/11/unauthorized-access-oktas-support-case-management-system-root-cause/)).
 - **Ligue os logs do Spring Security:** coloque `org.springframework.security: DEBUG` no `application.yml` e acompanhe cada passo do login em `docker compose logs -f backend`.
 
 ## 7. Onde olhar no código

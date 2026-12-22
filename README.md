@@ -42,7 +42,7 @@ Check it: `ping local.auth.brunorozendo.dev` must answer from `127.0.0.1`.
 ./certs/generate.sh
 ```
 
-It follows the steps from [brunorozendo/self-signed-certificate](https://github.com/brunorozendo/self-signed-certificate): first your own certificate authority (`certs/ca/ca.crt`), then one certificate each for the frontend, the backend and Keycloak, all signed by that CA. Running it again keeps your CA and renews the three certificates.
+It follows the steps from [brunorozendo/self-signed-certificate](https://github.com/brunorozendo/self-signed-certificate): first your own certificate authority (`certs/ca/ca.crt`), then one certificate each for the frontend, the backend and Keycloak, all signed by that CA. Keys are ECDSA P-256 (not Ed25519, which browsers still refuse for server certificates). Running it again keeps your CA and renews the three certificates.
 
 **3. Trust the local CA**, once per machine: see [section 2](#2-trust-the-local-ca). Only the CA needs installing, because the three certificates are trusted through it.
 
@@ -83,7 +83,7 @@ Some browsers keep their own list:
 - **Firefox** (except on Fedora, where it reads the system list): Settings → Privacy & Security → Certificates → View Certificates → Authorities → Import `certs/ca/ca.crt`, and tick "Trust this CA to identify websites".
 - **Chrome / Chromium on Linux**, if it still warns: `certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n oauth2-example-local-ca -i certs/ca/ca.crt` (package `nss-tools` or `libnss3-tools`).
 
-> **Keep `certs/ca/ca.pkcs8` private.** Once your machine trusts this CA, anyone holding its key can make a certificate your browser accepts for *any* website. That's why every developer generates their own CA, and `.gitignore` keeps all keys and certificates out of git. To undo the trust, delete the file you copied and re-run `update-ca-trust` / `update-ca-certificates` (macOS: remove "OAuth2 Example Local CA" in Keychain Access; Windows: `certutil -delstore Root "OAuth2 Example Local CA"`).
+> **Keep `certs/ca/ca.pkcs8` private.** Once your machine trusts this CA, anyone holding its key can make certificates your browser accepts. The CA is *name-constrained* (`nameConstraints` in [certs/ca/certificate_signing_request.cnf](certs/ca/certificate_signing_request.cnf)): it can only vouch for `*.brunorozendo.dev` and `localhost`, so a stolen key can't impersonate your bank (Chromium answers `NET::ERR_CERT_INVALID`). It can still impersonate those names, so every developer generates their own CA, and `.gitignore` keeps all keys and certificates out of git. CAs created before this change have no constraint: delete `certs/ca/ca.*`, run `./certs/generate.sh` and trust the new `ca.crt`. To undo the trust, delete the file you copied and re-run `update-ca-trust` / `update-ca-certificates` (macOS: remove "OAuth2 Example Local CA" in Keychain Access; Windows: `certutil -delstore Root "OAuth2 Example Local CA"`).
 
 ## 3. What runs where
 
@@ -150,7 +150,7 @@ Limits of this example, worth discussing:
 - **Give the backend a wrong client secret:** `KEYCLOAK_CLIENT_SECRET=wrong docker compose up -d --force-recreate backend`, then sign in. Keycloak accepts the password and issues a code, but the token exchange (step 10) fails: `/?error=auth_failed`. Run the same command without the variable to go back.
 - **Remove a redirect URI** in the admin console (Clients → oauth2-example → Valid redirect URIs) and sign in: Keycloak refuses with "Invalid parameter: redirect_uri".
 - **Shorten the access token** to 30 seconds (`app.jwt.expiration-seconds` in `application.yml`, then rebuild) and watch the dashboard refresh on its own.
-- **Decode a cookie:** copy `AUTH_TOKEN` from DevTools → Application → Cookies and paste it into a JWT decoder. The payload is readable by anyone: signed, not encrypted.
+- **Decode a cookie, locally:** copy `AUTH_TOKEN` from DevTools → Application → Cookies and run `jq -R 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson' <<< "$TOKEN"`. The payload is readable by anyone: signed, not encrypted. Don't paste live tokens into websites, and strip cookies from a HAR file before you share it: in 2023, session tokens inside HAR files uploaded to Okta's support system were used to hijack customer sessions ([Okta's root-cause report](https://sec.okta.com/articles/2023/11/unauthorized-access-oktas-support-case-management-system-root-cause/)).
 - **Turn on Spring Security's logs:** set `org.springframework.security: DEBUG` in `application.yml` and follow every step of the login in `docker compose logs -f backend`.
 
 ## 7. Where to look in the code

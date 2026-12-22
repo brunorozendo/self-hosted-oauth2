@@ -1,5 +1,4 @@
 [ req ]
-default_bits        = 4096
 default_keyfile     = ca.pkcs8
 distinguished_name  = req_distinguished_name
 x509_extensions     = v3_ca
@@ -21,3 +20,8 @@ subjectKeyIdentifier   = hash
 authorityKeyIdentifier = keyid:always,issuer
 basicConstraints       = critical, CA:true
 keyUsage               = critical, keyCertSign, cRLSign
+# Name constraints: this CA can only vouch for these names. Your machine trusts
+# it, so without this line anyone holding ca/ca.pkcs8 could mint a certificate
+# your browser accepts for ANY site (your bank included). With it, a certificate
+# for any other name is rejected (Chromium: NET::ERR_CERT_INVALID).
+nameConstraints        = critical, permitted;DNS:.brunorozendo.dev, permitted;DNS:localhost
