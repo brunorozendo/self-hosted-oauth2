@@ -1,5 +1,7 @@
 # Self-hosted OAuth2 + PKCE (Keycloak + Spring Boot)
 
+**English** | [Português (Brasil)](README_pt_br.md)
+
 A complete, working login flow that runs entirely on your machine, to learn OAuth 2.0 and OpenID Connect by poking at it:
 
 - **keycloak**: the identity provider. It owns the users and their passwords.
