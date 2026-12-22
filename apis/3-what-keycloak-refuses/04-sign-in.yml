@@ -1,0 +1,40 @@
+info:
+  name: 04 Sign in (get the code)
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{kcLoginAction}}"
+  body:
+    type: form-urlencoded
+    data:
+      - name: username
+        value: "{{username}}"
+      - name: password
+        value: "{{password}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const location = res.getHeader("location") || "";
+        bru.setVar("code", decodeURIComponent((location.match(/[?&]code=([^&]+)/) || [])[1] || ""));
+    - type: tests
+      code: |-
+        test("302 with a code", () => {
+          expect(res.getStatus()).to.equal(302);
+          expect(bru.getVar("code")).to.not.equal("");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # Imagine this code was stolen
+
+  For example from a log, a browser extension or the browser history. The
+  next requests try to use it the way an attacker would.

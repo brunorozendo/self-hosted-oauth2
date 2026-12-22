@@ -1,0 +1,58 @@
+info:
+  name: 01 Discovery
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{keycloakUrl}}/realms/{{realm}}/.well-known/openid-configuration"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Each folder starts like a fresh browser: forget Keycloak's cookies
+        // (its SSO session), so the next steps really show the login form.
+        await bru.cookies.jar().deleteCookies(bru.getEnvVar("keycloakUrl") + "/realms/" + bru.getEnvVar("realm") + "/");
+    - type: after-response
+      code: |-
+        // A client only needs the issuer URL: everything else is in this document.
+        const d = res.getBody();
+        bru.setVar("issuer", d.issuer);
+        bru.setVar("authorizationEndpoint", d.authorization_endpoint);
+        bru.setVar("tokenEndpoint", d.token_endpoint);
+        bru.setVar("userinfoEndpoint", d.userinfo_endpoint);
+        bru.setVar("introspectionEndpoint", d.introspection_endpoint);
+        bru.setVar("endSessionEndpoint", d.end_session_endpoint);
+        bru.setVar("jwksUri", d.jwks_uri);
+    - type: tests
+      code: |-
+        const d = res.getBody();
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("issuer is the URL we called", () => {
+          expect(d.issuer).to.equal(bru.getEnvVar("keycloakUrl") + "/realms/" + bru.getEnvVar("realm"));
+        });
+        test("supports the authorization code flow", () => {
+          expect(d.response_types_supported).to.include("code");
+          expect(d.grant_types_supported).to.include("authorization_code");
+        });
+        test("supports PKCE with S256", () => {
+          expect(d.code_challenge_methods_supported).to.include("S256");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  # Where is everything?
+
+  OpenID Connect **discovery**: a JSON document at
+  `<issuer>/.well-known/openid-configuration` lists every endpoint (authorize,
+  token, userinfo, keys, logout) and what the server supports.
+
+  The script saves the endpoints in runtime variables (`{{authorizationEndpoint}}`,
+  `{{tokenEndpoint}}`, …), which the next requests use. Spring Boot does the
+  same at startup from `issuer-uri`.

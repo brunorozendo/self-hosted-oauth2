@@ -1,0 +1,29 @@
+opencollection: 1.0.0
+
+info:
+  name: self-hosted-oauth2
+  version: "1"
+
+docs:
+  type: text/markdown
+  content: |-
+    # OAuth2 + PKCE, request by request
+
+    The whole OAuth2 / OpenID Connect flow of this repo, as plain HTTP requests.
+    Start the stack first (`docker compose up` in the repo root), then pick the
+    environment **local** and run a folder top to bottom (Runner), or click
+    through its requests one at a time.
+
+    1. **OAuth2 with Keycloak**: Bruno itself is the OAuth2 client. You see every
+       parameter: PKCE, the code, the tokens, refresh, logout.
+    2. **Login through the app**: the Spring Boot backend is the client; Bruno
+       behaves like the browser and follows the redirects by hand.
+    3. **What Keycloak refuses**: the protections, proven by requests that fail.
+
+    Each folder starts like a fresh browser (it clears Keycloak's cookies), so
+    you can run any folder on its own. See `apis/README.md`.
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

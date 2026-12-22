@@ -1,0 +1,35 @@
+info:
+  name: 05 Userinfo (use the access token)
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{userinfoEndpoint}}"
+  auth:
+    type: bearer
+    token: "{{accessToken}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const u = res.getBody();
+        test("200 OK with the Bearer token", () => expect(res.getStatus()).to.equal(200));
+        test("same user as the ID token", () => {
+          expect(u.sub).to.equal(JSON.parse(bru.getVar("idTokenClaims")).sub);
+          expect(u.email).to.equal("alice@example.com");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # Call an API with the access token
+
+  `Authorization: Bearer <access_token>` (Auth tab → Bearer). Keycloak's
+  userinfo endpoint is an API protected by the access token, and answers with
+  the user's profile claims.

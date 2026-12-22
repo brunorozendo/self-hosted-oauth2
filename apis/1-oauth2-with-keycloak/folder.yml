@@ -1,0 +1,18 @@
+info:
+  name: 1 - OAuth2 with Keycloak
+  type: folder
+  seq: 1
+
+docs:
+  type: text/markdown
+  content: |-
+    # Bruno is the OAuth2 client
+
+    Authorization Code + PKCE, straight against Keycloak. Bruno does what the
+    backend normally does: make the PKCE pair, send the user to Keycloak, take
+    the code, and trade it for tokens.
+
+    The redirect URI is the backend's callback (the only one registered on the
+    client), but Bruno does **not** follow that redirect: it reads the code from
+    the `Location` header instead. Turning redirects off (request Settings) is
+    how you see every hop.

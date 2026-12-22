@@ -1,0 +1,55 @@
+info:
+  name: 04 Back at the backend (callback)
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{backendCallbackUrl}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const cookies = [].concat(res.getHeader("set-cookie") || []);
+        const cookie = (name) => cookies.find((c) => c.startsWith(name + "=")) || "";
+        test("302 to the dashboard", () => {
+          expect(res.getStatus()).to.equal(302);
+          expect(res.getHeader("location")).to.equal(bru.getEnvVar("frontendUrl") + "/dashboard.html");
+        });
+        test("AUTH_TOKEN: HttpOnly, Secure, SameSite=Lax, Path=/", () => {
+          const c = cookie("AUTH_TOKEN");
+          expect(c).to.match(/HttpOnly/i);
+          expect(c).to.match(/Secure/i);
+          expect(c).to.match(/SameSite=Lax/i);
+          expect(c).to.match(/Path=\/(;|$)/);
+        });
+        test("REFRESH_TOKEN: only sent to /api/auth/session", () => {
+          const c = cookie("REFRESH_TOKEN");
+          expect(c).to.match(/HttpOnly/i);
+          expect(c).to.match(/Path=\/api\/auth\/session/);
+        });
+        test("no Keycloak token reaches the browser", () => {
+          expect(String(res.getBody() || "")).to.not.match(/access_token|id_token/);
+        });
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # The backend finishes the OAuth2 part
+
+  During this one request, Spring Security:
+
+  1. checks `state` against the session;
+  2. POSTs code + `code_verifier` + `client_secret` to Keycloak's token
+     endpoint (folder 1, step 04);
+  3. verifies the ID token: signature with the JWKS, `iss`, `aud`, `nonce`
+     (folder 1, steps 04 and 06);
+  4. hands over to `OAuth2SuccessHandlerConfig`, which sets the app's **own**
+     JWTs as cookies and redirects to the dashboard.
+
+  Keycloak's tokens never reach the browser.

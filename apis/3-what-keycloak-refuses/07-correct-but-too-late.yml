@@ -1,0 +1,50 @@
+info:
+  name: 07 Exchange correctly, too late
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token"
+  body:
+    type: form-urlencoded
+    data:
+      - name: grant_type
+        value: authorization_code
+      - name: code
+        value: "{{code}}"
+      - name: redirect_uri
+        value: "{{redirectUri}}"
+      - name: client_id
+        value: "{{clientId}}"
+      - name: client_secret
+        value: "{{clientSecret}}"
+      - name: code_verifier
+        value: "{{codeVerifier}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("400 invalid_grant: Code not valid", () => {
+          expect(res.getStatus()).to.equal(400);
+          expect(res.getBody().error).to.equal("invalid_grant");
+          expect(res.getBody().error_description).to.equal("Code not valid");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # One code, one attempt
+
+  Everything is right this time (code, secret, verifier), yet Keycloak refuses:
+  the failed attempt in step 06 burned the code. An attacker can't keep
+  guessing verifiers against the same code, and the real client has to start
+  a new login.
+
+  Keycloak goes further when a code is *reused* after a successful exchange:
+  it also revokes the tokens that code produced (RFC 6749, section 4.1.2).

@@ -1,0 +1,60 @@
+info:
+  name: 08 Refresh the tokens
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{tokenEndpoint}}"
+  body:
+    type: form-urlencoded
+    data:
+      - name: grant_type
+        value: refresh_token
+      - name: refresh_token
+        value: "{{refreshToken}}"
+      - name: client_id
+        value: "{{clientId}}"
+      - name: client_secret
+        value: "{{clientSecret}}"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("previousRefreshToken", bru.getVar("refreshToken"));
+        bru.setVar("previousAccessToken", bru.getVar("accessToken"));
+    - type: after-response
+      code: |-
+        const t = res.getBody();
+        if (res.getStatus() === 200) {
+          bru.setVar("accessToken", t.access_token);
+          bru.setVar("refreshToken", t.refresh_token);
+          bru.setVar("idToken", t.id_token);
+        }
+    - type: tests
+      code: |-
+        test("200 OK: new tokens, no password needed", () => expect(res.getStatus()).to.equal(200));
+        test("a new access token", () => {
+          expect(bru.getVar("accessToken")).to.not.equal(bru.getVar("previousAccessToken"));
+        });
+        test("a new refresh token too (rotation)", () => {
+          expect(bru.getVar("refreshToken")).to.not.equal(bru.getVar("previousRefreshToken"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # grant_type=refresh_token
+
+  The access token lives 5 minutes in Keycloak's default config. Before it
+  expires, the client trades the refresh token for a new set. The user does
+  nothing.
+
+  Keycloak rotates the refresh token, but by default the **old one keeps
+  working** until it expires (realm setting *Revoke Refresh Token* is off). Try
+  it: run this request twice with the old value pasted in.

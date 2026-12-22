@@ -1,0 +1,57 @@
+info:
+  name: 06 "Refresh Now"
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{backendUrl}}/api/auth/session/refresh"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const jar = bru.cookies.jar();
+        const backend = bru.getEnvVar("backendUrl");
+        const access = await jar.getCookie(backend + "/", "AUTH_TOKEN");
+        const refresh = await jar.getCookie(backend + "/api/auth/session/refresh", "REFRESH_TOKEN");
+        bru.setVar("previousAuthCookie", access ? access.value : "");
+        bru.setVar("previousRefreshCookie", refresh ? refresh.value : "");
+        // JWTs carry second-precision timestamps: wait so the new ones differ.
+        await bru.sleep(1100);
+    - type: tests
+      code: |-
+        const cookies = [].concat(res.getHeader("set-cookie") || []);
+        const value = (name) => ((cookies.find((c) => c.startsWith(name + "=")) || "").split(";")[0]).slice(name.length + 1);
+        test("200 with the new expiry", () => {
+          expect(res.getStatus()).to.equal(200);
+          expect(res.getBody().expiresAt).to.be.above(Date.now());
+        });
+        test("the jar held both cookies before (from step 04)", () => {
+          expect(bru.getVar("previousAuthCookie")).to.not.equal("");
+          expect(bru.getVar("previousRefreshCookie")).to.not.equal("");
+        });
+        test("a new AUTH_TOKEN", () => {
+          expect(value("AUTH_TOKEN")).to.not.equal("");
+          expect(value("AUTH_TOKEN")).to.not.equal(bru.getVar("previousAuthCookie"));
+        });
+        test("a new REFRESH_TOKEN (rotation)", () => {
+          expect(value("REFRESH_TOKEN")).to.not.equal("");
+          expect(value("REFRESH_TOKEN")).to.not.equal(bru.getVar("previousRefreshCookie"));
+        });
+        test("the response body has no token, only expiresAt", () => {
+          expect(Object.keys(res.getBody())).to.deep.equal(["expiresAt"]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # Renewing the app's session
+
+  The browser sends `REFRESH_TOKEN` here because its cookie `Path` is
+  `/api/auth/session`. The backend checks it (`typ=refresh`) and answers with
+  two new cookies. Keycloak is not involved: these are the app's tokens.

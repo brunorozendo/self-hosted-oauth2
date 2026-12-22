@@ -1,0 +1,35 @@
+info:
+  name: 09 Sign in again (no password asked)
+  type: http
+  seq: 9
+
+http:
+  method: GET
+  url: "{{kcAuthorizeUrl}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("302 straight back to the backend: no login form", () => {
+          expect(res.getStatus()).to.equal(302);
+          expect(res.getHeader("location").startsWith(bru.getEnvVar("redirectUri") + "?")).to.equal(true);
+          expect(res.getHeader("location")).to.match(/[?&]code=/);
+        });
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # Single sign-on
+
+  Logging out of the app (step 07) did not log you out of Keycloak: its
+  `KEYCLOAK_SESSION` cookie is still in the jar. So when the browser goes to
+  Keycloak again, Keycloak answers at once with a new code, without showing
+  the form.
+
+  To end that session too, the app must also send the browser to Keycloak's
+  `end_session_endpoint` (folder 1, step 09).

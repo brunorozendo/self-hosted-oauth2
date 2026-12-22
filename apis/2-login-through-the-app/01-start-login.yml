@@ -1,0 +1,57 @@
+info:
+  name: 01 Click "Sign in" (backend starts the login)
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{backendUrl}}/oauth2/authorization/keycloak"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // A fresh browser: no Keycloak SSO session, no app cookies.
+        const jar = bru.cookies.jar();
+        await jar.deleteCookies(bru.getEnvVar("keycloakUrl") + "/realms/" + bru.getEnvVar("realm") + "/");
+        await jar.deleteCookies(bru.getEnvVar("backendUrl") + "/");
+        await jar.deleteCookies(bru.getEnvVar("backendUrl") + "/api/auth/session/");
+    - type: after-response
+      code: |-
+        bru.setVar("kcAuthorizeUrl", res.getHeader("location") || "");
+    - type: tests
+      code: |-
+        const location = bru.getVar("kcAuthorizeUrl");
+        const authEndpoint = bru.getEnvVar("keycloakUrl") + "/realms/" + bru.getEnvVar("realm") + "/protocol/openid-connect/auth";
+        test("302 to Keycloak's authorize endpoint", () => {
+          expect(res.getStatus()).to.equal(302);
+          expect(location.startsWith(authEndpoint + "?")).to.equal(true);
+        });
+        test("the backend added PKCE (S256), state and nonce", () => {
+          expect(location).to.match(/[?&]code_challenge=[A-Za-z0-9_-]{43}(&|$)/);
+          expect(location).to.match(/[?&]code_challenge_method=S256/);
+          expect(location).to.match(/[?&]state=/);
+          expect(location).to.match(/[?&]nonce=/);
+        });
+        test("the code_verifier and the client_secret stay on the server", () => {
+          expect(location).to.not.match(/code_verifier|client_secret/);
+        });
+        test("JSESSIONID: the backend remembers state, nonce and code_verifier", () => {
+          expect(String(res.getHeader("set-cookie"))).to.match(/JSESSIONID=/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # The "Sign in with Keycloak" button
+
+  `frontend/src/js/auth.js` sends the browser here. Spring Security creates
+  state, nonce and the PKCE pair, keeps them in the HTTP session
+  (`JSESSIONID` cookie) and redirects to Keycloak.
+
+  Look at the `Location` header: the same parameters you wrote by hand in
+  folder 1, step 02, except that you never see the `code_verifier`.

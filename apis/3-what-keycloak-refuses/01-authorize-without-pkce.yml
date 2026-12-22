@@ -1,0 +1,52 @@
+info:
+  name: 01 Authorize without PKCE
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/auth?response_type=code&client_id={{clientId}}&redirect_uri={{redirectUri}}&scope=openid&state=no-pkce"
+  params:
+    - name: response_type
+      value: code
+      type: query
+    - name: client_id
+      value: "{{clientId}}"
+      type: query
+    - name: redirect_uri
+      value: "{{redirectUri}}"
+      type: query
+    - name: scope
+      value: openid
+      type: query
+    - name: state
+      value: no-pkce
+      type: query
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const location = res.getHeader("location") || "";
+        test("302 back to the client with an error instead of a code", () => {
+          expect(res.getStatus()).to.equal(302);
+          expect(location).to.match(/[?&]error=invalid_request/);
+          expect(location).to.not.match(/[?&]code=/);
+        });
+        test("reason: the code_challenge is missing", () => {
+          expect(decodeURIComponent(location.replace(/\+/g, " "))).to.match(/Missing parameter: code_challenge_method/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # PKCE is required for this client
+
+  The client in `keycloak/realm-oauth2-example.json` sets
+  `pkce.code.challenge.method: S256`, so Keycloak refuses to start a login
+  without a `code_challenge`. Errors in the authorize step go back to the
+  client's `redirect_uri` as `?error=…&error_description=…`.

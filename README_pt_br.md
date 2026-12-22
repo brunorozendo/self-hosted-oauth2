@@ -118,6 +118,7 @@ Veja acontecer:
 
 - **No navegador:** DevTools → Network, marque "Preserve log" e faça login. Cada redirecionamento do diagrama aparece ali.
 - **No terminal:** `./scripts/login-with-curl.sh` roda o mesmo fluxo com curl e mostra cada requisição: os parâmetros do PKCE, o code, os cookies e o JWT decodificado. `KC_USER=bob KC_PASS=bob ./scripts/login-with-curl.sh` faz login como bob.
+- **No Bruno:** [apis/](apis/README.md) é uma collection do [Bruno](https://www.usebruno.com/) com o fluxo inteiro em requisições que você envia uma a uma, cada uma com documentação e testes. Uma pasta faz o papel do cliente OAuth2 direto contra o Keycloak, outra faz login pelo app, e a terceira prova o que o Keycloak recusa. No app, abra a pasta `apis/`, escolha o ambiente **local** e aponte **Preferences → General → Use Custom CA Certificate** para `certs/ca/ca.crt`. No terminal: `cd apis && npx @usebruno/cli@4.4.0 run --env local --cacert ../certs/ca/ca.crt`.
 
 ## 5. Mantendo a sessão viva
 

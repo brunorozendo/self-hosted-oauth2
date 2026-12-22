@@ -1,0 +1,34 @@
+info:
+  name: 02 Keycloak's login page
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{kcAuthorizeUrl}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("kcLoginAction", "");
+        const m = String(res.getBody()).match(/id="kc-form-login"[^>]*action="([^"]+)"/);
+        if (m) bru.setVar("kcLoginAction", m[1].replace(/&amp;/g, "&"));
+    - type: tests
+      code: |-
+        test("200: the login form", () => {
+          expect(res.getStatus()).to.equal(200);
+          expect(bru.getVar("kcLoginAction")).to.match(/login-actions\/authenticate/);
+        });
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # Following the redirect
+
+  The browser follows the `Location` from step 01. URL encoding is off for this
+  request (Settings tab) because that URL is already encoded by the backend.

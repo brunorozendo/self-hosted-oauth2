@@ -1,0 +1,20 @@
+info:
+  name: 3 - What Keycloak refuses
+  type: folder
+  seq: 3
+
+docs:
+  type: text/markdown
+  content: |-
+    # The protections, proven by requests that fail
+
+    Every request here is *supposed* to be refused; the tests check that
+    Keycloak refuses it for the right reason.
+
+    | Request | Protection |
+    |---|---|
+    | 01 | The client requires PKCE: no `code_challenge`, no login |
+    | 02 | Only registered redirect URIs: a code can't be sent to an attacker's site |
+    | 05 | The code alone is not enough: the client must prove it is the client |
+    | 06 | PKCE: a stolen code is useless without the `code_verifier` |
+    | 07 | A code works once: a failed attempt burns it |

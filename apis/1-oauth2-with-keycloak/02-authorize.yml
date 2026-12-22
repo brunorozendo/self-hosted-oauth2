@@ -1,0 +1,100 @@
+info:
+  name: 02 Authorize (PKCE)
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{authorizationEndpoint}}?response_type=code&client_id={{clientId}}&redirect_uri={{redirectUri}}&scope=openid email profile&state={{state}}&nonce={{nonce}}&code_challenge={{codeChallenge}}&code_challenge_method=S256"
+  params:
+    - name: response_type
+      value: code
+      type: query
+    - name: client_id
+      value: "{{clientId}}"
+      type: query
+    - name: redirect_uri
+      value: "{{redirectUri}}"
+      type: query
+    - name: scope
+      value: openid email profile
+      type: query
+    - name: state
+      value: "{{state}}"
+      type: query
+    - name: nonce
+      value: "{{nonce}}"
+      type: query
+    - name: code_challenge
+      value: "{{codeChallenge}}"
+      type: query
+    - name: code_challenge_method
+      value: S256
+      type: query
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const CryptoJS = require("crypto-js");
+        const { nanoid } = require("nanoid");
+
+        // PKCE: a random secret (code_verifier) that never leaves the client,
+        // and its SHA-256 hash (code_challenge), which goes to Keycloak now.
+        // The verifier must be 43 to 128 chars of [A-Za-z0-9-._~]. Bruno's
+        // nanoid() ignores a size argument (always 21 chars), so join three.
+        const codeVerifier = nanoid() + nanoid() + nanoid();  // 63 chars
+        const codeChallenge = CryptoJS.SHA256(codeVerifier)
+          .toString(CryptoJS.enc.Base64)
+          .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");  // base64url
+
+        bru.setVar("codeVerifier", codeVerifier);
+        bru.setVar("codeChallenge", codeChallenge);
+        bru.setVar("state", nanoid());  // ties the callback to this request
+        bru.setVar("nonce", nanoid());  // ties the ID token to this login
+        bru.setVar("kcLoginAction", "");
+        bru.setVar("code", "");
+    - type: after-response
+      code: |-
+        // 200: Keycloak's login page. Its <form> posts to a one-time URL.
+        // 302: an SSO session was alive, so Keycloak answered with a code at once.
+        if (res.getStatus() === 200) {
+          const m = String(res.getBody()).match(/id="kc-form-login"[^>]*action="([^"]+)"/);
+          if (m) bru.setVar("kcLoginAction", m[1].replace(/&amp;/g, "&"));
+        } else if (res.getStatus() === 302) {
+          const location = res.getHeader("location");
+          bru.setVar("code", (location.match(/[?&]code=([^&]+)/) || [])[1] || "");
+        }
+    - type: tests
+      code: |-
+        test("Keycloak shows its login form", () => {
+          expect(res.getStatus()).to.equal(200);
+          expect(bru.getVar("kcLoginAction")).to.match(/login-actions\/authenticate/);
+        });
+        test("Keycloak set its own cookies (the login session)", () => {
+          expect(String(res.getHeader("set-cookie"))).to.match(/AUTH_SESSION_ID=/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # Send the user to Keycloak
+
+  In a browser this is a full page navigation. The query string carries:
+
+  | Parameter | Why |
+  |---|---|
+  | `response_type=code` | Authorization Code flow: we want a code, not tokens |
+  | `client_id`, `redirect_uri` | Who is asking, and where to send the answer (must be registered, exactly) |
+  | `scope=openid …` | `openid` makes it OpenID Connect: we also get an ID token |
+  | `state` | Random. Comes back unchanged with the code; stops CSRF |
+  | `nonce` | Random. Comes back *inside* the ID token |
+  | `code_challenge`, `S256` | PKCE: `base64url(SHA-256(code_verifier))` |
+
+  The before-request script creates `code_verifier`, `state` and `nonce`
+  (look at them in the Variables tab). The `code_verifier` is not sent now:
+  only its hash is.

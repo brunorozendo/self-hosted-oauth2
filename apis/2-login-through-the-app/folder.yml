@@ -1,0 +1,17 @@
+info:
+  name: 2 - Login through the app
+  type: folder
+  seq: 2
+
+docs:
+  type: text/markdown
+  content: |-
+    # The backend is the OAuth2 client, Bruno is the browser
+
+    Same flow as folder 1, but now the Spring Boot backend owns the client
+    secret and the PKCE `code_verifier`. Bruno only does what a browser does:
+    follow redirects (here one by one, so you can see them) and keep cookies.
+
+    Compare with folder 1: steps 04 (token exchange) to 06 (signature check)
+    happen *inside* the backend during request 04 here, invisible to the browser.
+    What the browser gets instead is the app's own cookies.

@@ -1,0 +1,43 @@
+info:
+  name: 07 Introspect the access token
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{introspectionEndpoint}}"
+  body:
+    type: form-urlencoded
+    data:
+      - name: token
+        value: "{{accessToken}}"
+      - name: client_id
+        value: "{{clientId}}"
+      - name: client_secret
+        value: "{{clientSecret}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const i = res.getBody();
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("active: true", () => expect(i.active).to.equal(true));
+        test("issued to our client, for alice", () => {
+          expect(i.azp).to.equal(bru.getEnvVar("clientId"));
+          expect(i.username).to.equal(bru.getEnvVar("username"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # Ask Keycloak: is this token still good?
+
+  Token introspection (RFC 7662). Checking the signature (step 06) tells you
+  the token is genuine and not expired, but not whether the session behind it
+  still exists. Introspection asks Keycloak, so it also notices a logout.
+  The price: one call to Keycloak per check. Step 10 shows the difference.

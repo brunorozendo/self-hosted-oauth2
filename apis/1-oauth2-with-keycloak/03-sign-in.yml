@@ -1,0 +1,55 @@
+info:
+  name: 03 Sign in at Keycloak
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{kcLoginAction}}"
+  body:
+    type: form-urlencoded
+    data:
+      - name: username
+        value: "{{username}}"
+      - name: password
+        value: "{{password}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Keycloak redirects to redirect_uri with ?code=…&state=…
+        // We don't follow it: we just read the code.
+        const location = res.getHeader("location") || "";
+        bru.setVar("callbackUrl", location);
+        bru.setVar("code", decodeURIComponent((location.match(/[?&]code=([^&]+)/) || [])[1] || ""));
+        bru.setVar("returnedState", decodeURIComponent((location.match(/[?&]state=([^&]+)/) || [])[1] || ""));
+    - type: tests
+      code: |-
+        test("302: the password was accepted", () => expect(res.getStatus()).to.equal(302));
+        test("redirects to the registered redirect_uri", () => {
+          expect(bru.getVar("callbackUrl").startsWith(bru.getEnvVar("redirectUri") + "?")).to.equal(true);
+        });
+        test("carries a code", () => expect(bru.getVar("code")).to.not.equal(""));
+        test("state came back unchanged", () => {
+          expect(bru.getVar("returnedState")).to.equal(bru.getVar("state"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # The user types the password (only Keycloak ever sees it)
+
+  This is the login form submit. Keycloak checks the password and answers with
+  a redirect to `redirect_uri?code=…&state=…`.
+
+  - The **code** is short-lived (about a minute) and works once.
+  - The client must check that **state** is the one it sent in step 02.
+  - The cookie jar carries Keycloak's `AUTH_SESSION_ID` from step 02: without
+    it Keycloak would not know which login this form belongs to.
+  - Keycloak also sets `KEYCLOAK_SESSION` / `KEYCLOAK_IDENTITY`: the SSO
+    session. Next time, step 02 would skip the form.

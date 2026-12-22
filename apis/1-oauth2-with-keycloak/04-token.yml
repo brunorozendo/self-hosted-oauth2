@@ -1,0 +1,89 @@
+info:
+  name: 04 Exchange the code for tokens
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{tokenEndpoint}}"
+  body:
+    type: form-urlencoded
+    data:
+      - name: grant_type
+        value: authorization_code
+      - name: code
+        value: "{{code}}"
+      - name: redirect_uri
+        value: "{{redirectUri}}"
+      - name: client_id
+        value: "{{clientId}}"
+      - name: client_secret
+        value: "{{clientSecret}}"
+      - name: code_verifier
+        value: "{{codeVerifier}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const CryptoJS = require("crypto-js");
+        // A JWT is header.payload.signature, each part base64url-encoded JSON.
+        const decode = (jwt, part) => {
+          let b64 = jwt.split(".")[part].replace(/-/g, "+").replace(/_/g, "/");
+          while (b64.length % 4) b64 += "=";
+          return JSON.parse(CryptoJS.enc.Base64.parse(b64).toString(CryptoJS.enc.Utf8));
+        };
+        const t = res.getBody();
+        if (res.getStatus() === 200) {
+          bru.setVar("accessToken", t.access_token);
+          bru.setVar("refreshToken", t.refresh_token);
+          bru.setVar("idToken", t.id_token);
+          bru.setVar("idTokenHeader", JSON.stringify(decode(t.id_token, 0)));
+          bru.setVar("idTokenClaims", JSON.stringify(decode(t.id_token, 1)));
+          console.log("ID token claims:", decode(t.id_token, 1));
+        }
+    - type: tests
+      code: |-
+        const t = res.getBody();
+        const claims = JSON.parse(bru.getVar("idTokenClaims") || "{}");
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("got an access token, a refresh token and an ID token", () => {
+          expect(t.token_type).to.equal("Bearer");
+          expect(t.access_token).to.be.a("string");
+          expect(t.refresh_token).to.be.a("string");
+          expect(t.id_token).to.be.a("string");
+        });
+        // What a client must check in the ID token before trusting it
+        // (plus the signature: see step 06).
+        test("ID token: iss is our issuer", () => expect(claims.iss).to.equal(bru.getVar("issuer")));
+        test("ID token: aud is our client", () => expect(claims.aud).to.equal(bru.getEnvVar("clientId")));
+        test("ID token: nonce is the one we sent", () => expect(claims.nonce).to.equal(bru.getVar("nonce")));
+        test("ID token: not expired", () => expect(claims.exp * 1000).to.be.above(Date.now()));
+        test("ID token: it is alice", () => expect(claims.preferred_username).to.equal(bru.getEnvVar("username")));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # The back channel: code + code_verifier + client_secret
+
+  This call goes from the client (here Bruno, normally the backend) straight to
+  Keycloak, never through the browser. Keycloak only returns tokens if:
+
+  - the **code** is valid, unused, and was issued to this `client_id` and `redirect_uri`;
+  - the **client_secret** is right (this is a *confidential* client);
+  - `base64url(SHA-256(code_verifier))` equals the **code_challenge** from step 02 (PKCE).
+
+  You get three tokens:
+
+  | Token | For whom | What for |
+  |---|---|---|
+  | `id_token` | the client | who logged in (`sub`, `email`, `name`, `nonce`…) |
+  | `access_token` | APIs (here: Keycloak's userinfo) | sent as `Authorization: Bearer …` |
+  | `refresh_token` | Keycloak's token endpoint only | get new tokens without the password |
+
+  The after-response script decodes the ID token (see the Timeline / console):
+  anyone can read a JWT, it is signed, not encrypted.

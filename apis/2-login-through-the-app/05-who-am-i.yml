@@ -1,0 +1,36 @@
+info:
+  name: 05 Who am I? (dashboard)
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{backendUrl}}/api/auth/user"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const u = res.getBody();
+        test("200: the AUTH_TOKEN cookie is enough", () => expect(res.getStatus()).to.equal(200));
+        test("it is alice", () => {
+          expect(u.email).to.equal("alice@example.com");
+          expect(u.name).to.equal("Alice Liddell");
+          expect(u.emailVerified).to.equal(true);
+        });
+        test("expiresAt is about an hour away", () => {
+          const minutes = (u.expiresAt - Date.now()) / 60000;
+          expect(minutes).to.be.within(55, 61);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # The dashboard's first call
+
+  No `Authorization` header: the cookie jar sends `AUTH_TOKEN`, as the browser
+  does with `fetch(..., { credentials: 'include' })`.

@@ -1,0 +1,62 @@
+info:
+  name: 10 After logout, the tokens are dead
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{tokenEndpoint}}"
+  body:
+    type: form-urlencoded
+    data:
+      - name: grant_type
+        value: refresh_token
+      - name: refresh_token
+        value: "{{refreshToken}}"
+      - name: client_id
+        value: "{{clientId}}"
+      - name: client_secret
+        value: "{{clientSecret}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("the refresh token is refused: 400 invalid_grant", () => {
+          expect(res.getStatus()).to.equal(400);
+          expect(res.getBody().error).to.equal("invalid_grant");
+        });
+        // The access token is still a perfectly signed, unexpired JWT…
+        const CryptoJS = require("crypto-js");
+        let b64 = bru.getVar("accessToken").split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+        while (b64.length % 4) b64 += "=";
+        const exp = JSON.parse(CryptoJS.enc.Base64.parse(b64).toString(CryptoJS.enc.Utf8)).exp;
+        test("…yet the access token's exp is still in the future", () => {
+          expect(exp * 1000).to.be.above(Date.now());
+        });
+        // …but introspection asks Keycloak, which knows the session is gone.
+        const r = await bru.sendRequest({
+          method: "POST",
+          url: bru.getVar("introspectionEndpoint"),
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          data: "token=" + encodeURIComponent(bru.getVar("accessToken"))
+            + "&client_id=" + encodeURIComponent(bru.getEnvVar("clientId"))
+            + "&client_secret=" + encodeURIComponent(bru.getEnvVar("clientSecret"))
+        });
+        test("introspection now says active: false", () => expect(r.data.active).to.equal(false));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # Signature check vs. introspection
+
+  After logout, the refresh token is refused. The access token is more
+  interesting: it is still validly signed and not expired, so an API that only
+  checks the signature (step 06) would **still accept it** until it expires.
+  Introspection (step 07) asks Keycloak and gets `active: false`.
+
+  That is the trade-off behind short access-token lifetimes.

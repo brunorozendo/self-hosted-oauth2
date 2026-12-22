@@ -1,0 +1,27 @@
+info:
+  name: 08 Who am I? (after logout)
+  type: http
+  seq: 8
+
+http:
+  method: GET
+  url: "{{backendUrl}}/api/auth/user"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("401: logged out of the app", () => expect(res.getStatus()).to.equal(401));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # Logged out
+
+  No `AUTH_TOKEN` cookie left. The `JSESSIONID` cookie may still be in the jar,
+  but it can't log you in: the backend never stores who you are in the session
+  (see `SecurityConfig`).

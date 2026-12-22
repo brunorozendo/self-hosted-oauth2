@@ -1,0 +1,31 @@
+info:
+  name: 07 Logout
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{backendUrl}}/api/auth/logout"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const cookies = [].concat(res.getHeader("set-cookie") || []);
+        test("200", () => expect(res.getStatus()).to.equal(200));
+        test("both cookies are expired", () => {
+          expect(cookies.some((c) => /^AUTH_TOKEN=;.*Expires=Thu, 01 Jan 1970/.test(c))).to.equal(true);
+          expect(cookies.some((c) => /^REFRESH_TOKEN=;.*Expires=Thu, 01 Jan 1970/.test(c))).to.equal(true);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # The app forgets you
+
+  The backend answers with both cookies already expired, so the browser
+  deletes them. Nothing changes at Keycloak: see step 09.

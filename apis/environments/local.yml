@@ -1,0 +1,22 @@
+name: local
+variables:
+  - name: frontendUrl
+    value: https://local.frontend.brunorozendo.dev:8631
+  - name: backendUrl
+    value: https://local.backend.brunorozendo.dev:9103
+  - name: keycloakUrl
+    value: https://local.auth.brunorozendo.dev:8443
+  - name: realm
+    value: oauth2-example
+  - name: clientId
+    value: oauth2-example
+  - name: clientSecret
+    value: local-dev-secret-change-me-in-production
+    description: Same value as KEYCLOAK_CLIENT_SECRET in ../.env (local only)
+  - name: redirectUri
+    value: https://local.backend.brunorozendo.dev:9103/login/oauth2/code/keycloak
+    description: The only redirect URI registered on the client
+  - name: username
+    value: alice
+  - name: password
+    value: alice

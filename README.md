@@ -118,6 +118,7 @@ Watch it yourself:
 
 - **In the browser:** DevTools → Network, tick "Preserve log", then sign in. Every redirect above shows up.
 - **In the terminal:** `./scripts/login-with-curl.sh` runs the same flow with curl and prints each request: the PKCE parameters, the code, the cookies, and the decoded JWT. `KC_USER=bob KC_PASS=bob ./scripts/login-with-curl.sh` signs in as bob.
+- **In Bruno:** [apis/](apis/README.md) is a [Bruno](https://www.usebruno.com/) collection with the whole flow as requests you can send one by one, each with its docs and tests. One folder plays the OAuth2 client against Keycloak directly, one logs in through the app, and one proves what Keycloak refuses. From the terminal: `cd apis && npx @usebruno/cli@4.4.0 run --env local --cacert ../certs/ca/ca.crt`.
 
 ## 5. Keeping the session alive
 

@@ -1,0 +1,59 @@
+info:
+  name: 02 Authorize with an unregistered redirect_uri
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/auth?response_type=code&client_id={{clientId}}&redirect_uri=https://evil.example/callback&scope=openid&state=evil&code_challenge=x&code_challenge_method=S256"
+  params:
+    - name: response_type
+      value: code
+      type: query
+    - name: client_id
+      value: "{{clientId}}"
+      type: query
+    - name: redirect_uri
+      value: https://evil.example/callback
+      type: query
+    - name: scope
+      value: openid
+      type: query
+    - name: state
+      value: evil
+      type: query
+    - name: code_challenge
+      value: x
+      type: query
+    - name: code_challenge_method
+      value: S256
+      type: query
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("400, and no redirect anywhere", () => {
+          expect(res.getStatus()).to.equal(400);
+          expect(res.getHeader("location")).to.equal(undefined);
+        });
+        test("reason: Invalid parameter: redirect_uri", () => {
+          // A browser (Accept: text/html) gets an error page; other clients get JSON.
+          const b = res.getBody();
+          expect(typeof b === "string" ? b : JSON.stringify(b)).to.match(/Invalid parameter: redirect_uri/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+
+docs: |-
+  # Codes only go where the client said they may
+
+  If Keycloak redirected to any URL it was given, an attacker could craft a
+  link that sends the victim's code to `evil.example`. So the redirect URI
+  must match one registered on the client, exactly. Note that Keycloak does
+  **not** redirect to report this error (that would also go to the attacker):
+  it answers directly, with an error page for a browser and JSON for Bruno.
